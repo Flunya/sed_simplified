@@ -25,7 +25,7 @@ test: all
 	trap 'rm -rf "$$dir"' EXIT
 	file="$$dir/input"
 
-	# Первые два аргумента — исходный текст и ожидаемый результат.
+	# Вход, результат, команда.
 	check() {
 	    printf '%b' "$$1" > "$$file"
 	    printf '%b' "$$2" > "$$dir/expected"
@@ -45,7 +45,6 @@ test: all
 	check '' '' -p X
 	check '' '' -s X
 
-	# При ошибке программа должна вернуть 1 и сохранить файл.
 	printf 'abc\n' > "$$file"
 	cp "$$file" "$$dir/expected"
 	reject() {
@@ -56,6 +55,6 @@ test: all
 	}
 	reject -r '' X
 	reject -d ''
-	# Ограничение записи действует только внутри скобок.
+	# Ошибка записи.
 	(trap '' XFSZ; ulimit -f 0; reject -s X)
 	echo "Все проверки пройдены"

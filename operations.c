@@ -5,17 +5,17 @@
 static void replace(FILE *out, char *line, char *old, char *replacement)
 {
     size_t len = strlen(old);
-    char *pos = strstr(line, old);
+    size_t i = 0;
 
-    while (pos != NULL) {
-        // Записываем текст до совпадения и саму замену.
-        *pos = '\0';
-        fputs(line, out);
-        fputs(replacement, out);
-        line = pos + len;
-        pos = strstr(line, old);
+    while (line[i] != '\0') {
+        if (strncmp(&line[i], old, len) == 0) {
+            fputs(replacement, out);
+            i += len;  // Пропускаем совпадение целиком.
+        } else {
+            fputc(line[i], out);
+            i++;
+        }
     }
-    fputs(line, out);
 }
 
 int edit(FILE *in, FILE *out, char cmd, char *text, char *replacement)
@@ -25,46 +25,39 @@ int edit(FILE *in, FILE *out, char cmd, char *text, char *replacement)
     ssize_t n;
 
     while ((n = getline(&line, &size, in)) != -1) {
-        // Отделяем перевод строки. У последней строки его может не быть.
         const char *end = "";
-        if (n > 0 && line[n - 1] == '\n') {
+        if (n >= 2 && line[n - 2] == '\r' && line[n - 1] == '\n') {
+            end = "\r\n";
+            line[n - 2] = '\0';
+        } else if (n > 0 && line[n - 1] == '\n') {
             end = "\n";
-            n--;
-            if (n > 0 && line[n - 1] == '\r') {
-                end = "\r\n";
-                n--;
-            }
-            line[n] = '\0';
+            line[n - 1] = '\0';
         }
 
-        switch (cmd) {
-        case 'r':
+        if (cmd == 'd' && strstr(line, text) != NULL)
+            continue;
+
+        if (cmd == 'p')
+            fputs(text, out);
+
+        if (cmd == 'r')
             replace(out, line, text, replacement);
-            break;
-        case 'd':
-            if (strstr(line, text) != NULL)
-                continue;  // Пропускаем всю строку вместе с переносом.
+        else
             fputs(line, out);
-            break;
-        case 'p':
+
+        if (cmd == 's')
             fputs(text, out);
-            fputs(line, out);
-            break;
-        case 's':
-            fputs(line, out);
-            fputs(text, out);
-            break;
-        }
 
         fputs(end, out);
-        if (ferror(out)) {
-            fprintf(stderr, "Ошибка записи\n");
-            free(line);
-            return 1;
-        }
+        if (ferror(out))
+            break;
     }
 
     free(line);
+    if (ferror(out)) {
+        fprintf(stderr, "Ошибка записи\n");
+        return 1;
+    }
     if (ferror(in) || !feof(in)) {
         fprintf(stderr, "Ошибка чтения\n");
         return 1;
