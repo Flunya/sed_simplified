@@ -9,7 +9,7 @@ CFLAGS = -Wall -Wextra -std=gnu11
 all: $(TARGET)
 
 $(TARGET): $(OBJECTS)
-	$(CC) $(LDFLAGS) $(OBJECTS) -o $(TARGET)
+	$(CC) $(OBJECTS) -o $(TARGET) $(LDFLAGS)
 
 %.o: %.c operations.h
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -21,40 +21,47 @@ SHELL = /bin/bash
 .ONESHELL:
 test: all
 	@set -e
-	dir=$$(mktemp -d ./test.XXXXXX)
-	trap 'rm -rf "$$dir"' EXIT
-	file="$$dir/input"
+	file=$$(mktemp ./test.XXXXXX)
+	trap 'rm -f "$$file"' EXIT
 
-	# Вход, результат, команда.
-	check() {
-	    printf '%b' "$$1" > "$$file"
-	    printf '%b' "$$2" > "$$dir/expected"
-	    shift 2
-	    ./$(TARGET) "$$file" "$$@"
-	    diff -u "$$dir/expected" "$$file"
-	}
+	./$(TARGET) "$$file" -p X
+	test ! -s "$$file"
+	./$(TARGET) "$$file" -s X
+	test ! -s "$$file"
 
-	check 'aba' 'aabaa' -r a aa
-	check 'aaaaa' 'XXa' -r aa X
-	check 'old Old\n' ' Old\n' -r old ''
-	check 'a.*()b' 'a!b' -r '.*()' '!'
-	check 'abc\n' 'abc\n' -r x y
-	check 'abc\nxyz\nabc' 'xyz\n' -d abc
-	check 'a\n\nb' '>a\n>\n>b' -p '>'
-	check 'a\n\nb' 'a!\n!\nb!' -s '!'
-	check '' '' -p X
-	check '' '' -s X
+	printf 'aaaaa\n.*()' > "$$file"
+	./$(TARGET) "$$file" -r aa X
+	printf 'XXa\n.*()' | diff - "$$file"
+	./$(TARGET) "$$file" -r '.*()' Y
+	printf 'XXa\nY' | diff - "$$file"
 
-	printf 'abc\n' > "$$file"
-	cp "$$file" "$$dir/expected"
+	printf 'aba\n\nOld' > "$$file"
+	./$(TARGET) "$$file" -r a aa
+	printf 'aabaa\n\nOld' | diff - "$$file"
+
+	./$(TARGET) "$$file" -r old X
+	printf 'aabaa\n\nOld' | diff - "$$file"
+
+	./$(TARGET) "$$file" -r aa ''
+	printf 'b\n\nOld' | diff - "$$file"
+
+	./$(TARGET) "$$file" -d b
+	printf '\nOld' | diff - "$$file"
+
+	./$(TARGET) "$$file" -p '>'
+	printf '>\n>Old' | diff - "$$file"
+
+	./$(TARGET) "$$file" -s '!'
+	printf '>!\n>Old!' | diff - "$$file"
+
+	# При ошибке файл не меняется.
 	reject() {
 	    code=0
 	    ./$(TARGET) "$$file" "$$@" 2>/dev/null || code=$$?
 	    test "$$code" = 1
-	    diff -u "$$dir/expected" "$$file"
+	    printf '>!\n>Old!' | diff - "$$file"
 	}
 	reject -r '' X
 	reject -d ''
-	# Ошибка записи.
 	(trap '' XFSZ; ulimit -f 0; reject -s X)
-	echo "Все проверки пройдены"
+	echo "Все тесты пройдены"
