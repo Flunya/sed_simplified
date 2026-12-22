@@ -22,11 +22,11 @@ int edit(FILE *in, FILE *out, char cmd, char *text, char *replacement)
 {
     char *line = NULL;
     size_t size = 0;
+    ssize_t n;
 
-    while (getline(&line, &size, in) != -1) {
+    while ((n = getline(&line, &size, in)) != -1) {
         // Отделяем перевод строки. У последней строки его может не быть.
-        size_t n = strlen(line);
-        char *end = "";
+        const char *end = "";
         if (n > 0 && line[n - 1] == '\n') {
             end = "\n";
             n--;

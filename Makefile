@@ -9,7 +9,7 @@ CFLAGS = -Wall -Wextra -std=gnu11
 all: $(TARGET)
 
 $(TARGET): $(OBJECTS)
-	$(CC) $(OBJECTS) -o $(TARGET)
+	$(CC) $(LDFLAGS) $(OBJECTS) -o $(TARGET)
 
 %.o: %.c operations.h
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -18,4 +18,4 @@ clean:
 	rm -f $(OBJECTS) $(TARGET)
 
 test: all
-	sh test.sh
+	sh test.sh ./$(TARGET)

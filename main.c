@@ -1,4 +1,3 @@
-#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include "operations.h"
@@ -13,12 +12,14 @@ int main(int argc, char *argv[])
     char *path = argv[1];
     char *cmd = argv[2];
     char *text = argv[3];
+    char *replacement = NULL;
 
     if (strcmp(cmd, "-r") == 0) {
         if (argc != 5) {
             fprintf(stderr, "Для -r нужны строка поиска и замена\n");
             return 1;
         }
+        replacement = argv[4];
     } else if (strcmp(cmd, "-d") == 0 || strcmp(cmd, "-p") == 0 ||
                strcmp(cmd, "-s") == 0) {
         if (argc != 4) {
@@ -45,7 +46,8 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    FILE *in = fopen(path, "r");
+    // Режим r+ проверяет право записи, не очищая файл.
+    FILE *in = fopen(path, "r+");
     if (in == NULL) {
         perror(path);
         return 1;
@@ -61,17 +63,21 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    int error = edit(in, out, cmd[1], text, argv[4]);
+    // Копируем права исходного файла до записи текста.
+    int error;
+    if (fchmod(fileno(out), info.st_mode & 0777) != 0) {
+        perror("Ошибка сохранения прав");
+        error = 1;
+    } else {
+        error = edit(in, out, cmd[1], text, replacement);
+    }
+
     if (fclose(in) != 0) {
         perror("Ошибка чтения");
         error = 1;
     }
     if (fclose(out) != 0) {
         perror("Ошибка записи");
-        error = 1;
-    }
-    if (!error && chmod(temp, info.st_mode & 0777) != 0) {
-        perror("Ошибка сохранения прав");
         error = 1;
     }
     if (!error && rename(temp, path) != 0) {
