@@ -1,4 +1,4 @@
-/sed_simplified
+sed_simplified
+sed_simplified.exe
 *.o
-*.tmp
-/test.??????/
+
