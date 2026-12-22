@@ -1,0 +1,4 @@
+/sed_simplified
+*.o
+*.tmp
+/test.??????/
